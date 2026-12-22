@@ -127,9 +127,74 @@
   let flux = 0;
 
   let targetSlot = 0; // 0..3
+  let hoveredSlot = -1;
   let currentAngle = CHANNEL_ANGLES[0];
   let screenShake = 0;
   let ventFlash = 0;
+  let gearAngle = 0;
+  let arcPulse = 0;
+
+  // Offscreen static industrial background cache for 60fps performance
+  const bgCanvas = document.createElement("canvas");
+  bgCanvas.width = W;
+  bgCanvas.height = H;
+  const bgCtx = bgCanvas.getContext("2d");
+
+  (function buildStaticFoundryBg() {
+    bgCtx.fillStyle = "#090b0f";
+    bgCtx.fillRect(0, 0, W, H);
+
+    // Subtle industrial grid
+    bgCtx.strokeStyle = "rgba(255, 255, 255, 0.03)";
+    bgCtx.lineWidth = 1;
+    for (let gx = 0; gx < W; gx += 45) {
+      bgCtx.beginPath();
+      bgCtx.moveTo(gx, 0);
+      bgCtx.lineTo(gx, H);
+      bgCtx.stroke();
+    }
+    for (let gy = 0; gy < H; gy += 45) {
+      bgCtx.beginPath();
+      bgCtx.moveTo(0, gy);
+      bgCtx.lineTo(W, gy);
+      bgCtx.stroke();
+    }
+
+    // Steel platforms / catwalks in the 4 corners
+    const platforms = [
+      [24, 24, 210, 56],
+      [W - 234, 24, 210, 56],
+      [24, H - 80, 210, 56],
+      [W - 234, H - 80, 210, 56],
+    ];
+    for (const [px, py, pw, ph] of platforms) {
+      bgCtx.fillStyle = "#141922";
+      bgCtx.fillRect(px, py, pw, ph);
+      bgCtx.strokeStyle = "#2b3444";
+      bgCtx.lineWidth = 2;
+      bgCtx.strokeRect(px, py, pw, ph);
+
+      // Hazard stripe trim
+      bgCtx.fillStyle = "rgba(255, 123, 0, 0.35)";
+      bgCtx.fillRect(px + 2, py + ph - 6, pw - 4, 4);
+    }
+
+    // Electrical conduit pipes from corner platforms toward the center
+    bgCtx.strokeStyle = "#222a36";
+    bgCtx.lineWidth = 6;
+    const conduits = [
+      [130, 80, CX - 85, CY - 85],
+      [W - 130, 80, CX + 85, CY - 85],
+      [130, H - 80, CX - 85, CY + 85],
+      [W - 130, H - 80, CX + 85, CY + 85],
+    ];
+    for (const [x1, y1, x2, y2] of conduits) {
+      bgCtx.beginPath();
+      bgCtx.moveTo(x1, y1);
+      bgCtx.lineTo(x2, y2);
+      bgCtx.stroke();
+    }
+  })();
 
   let entities = [];
   let particles = [];
@@ -237,6 +302,8 @@
   }
 
   function update(dt) {
+    gearAngle += dt * 0.45;
+    if (arcPulse > 0) arcPulse = Math.max(0, arcPulse - dt * 3);
     if (state !== "playing") return;
     elapsed += dt;
 
@@ -285,6 +352,7 @@
             score += 100 * combo;
             combo = Math.min(12, combo + 1);
             flux = Math.min(100, flux + 8);
+            arcPulse = 1;
             spawnParticles(e.x, e.y, "#ffb347", 18, 180);
             playTone(320 + combo * 25, "sine", 0.11, 0.12, 540);
           } else {
@@ -356,6 +424,30 @@
     if (ventFlash > 0) ventFlash = Math.max(0, ventFlash - dt * 2.5);
   }
 
+  function drawGear(x, y, radius, teeth, angle) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.fillStyle = "#171d26";
+    ctx.strokeStyle = "#2b3444";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < teeth * 2; i++) {
+      const r = i % 2 === 0 ? radius : radius - 8;
+      const a = (i * Math.PI) / teeth;
+      if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.35, 0, Math.PI * 2);
+    ctx.fillStyle = "#0b0e13";
+    ctx.fill();
+    ctx.restore();
+  }
+
   function draw() {
     ctx.save();
     if (screenShake > 0) {
@@ -365,25 +457,30 @@
       );
     }
 
-    // Dark metallic background
-    ctx.fillStyle = "#090b0f";
-    ctx.fillRect(0, 0, W, H);
+    // Blit pre-rendered industrial background
+    ctx.drawImage(bgCanvas, 0, 0);
 
-    // Subtle industrial grid
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.03)";
-    ctx.lineWidth = 1;
-    for (let gx = 0; gx < W; gx += 45) {
+    // Rotating machinery gears
+    drawGear(130, 150, 44, 10, gearAngle);
+    drawGear(W - 130, H - 150, 44, 10, -gearAngle * 1.15);
+
+    // Pulsing electrical conduits
+    ctx.save();
+    ctx.strokeStyle = arcPulse > 0 ? `rgba(56, 232, 255, ${0.35 + arcPulse * 0.65})` : "rgba(255, 136, 0, 0.25)";
+    ctx.lineWidth = arcPulse > 0 ? 3 : 2;
+    const conduits = [
+      [130, 80, CX - 85, CY - 85],
+      [W - 130, 80, CX + 85, CY - 85],
+      [130, H - 80, CX - 85, CY + 85],
+      [W - 130, H - 80, CX + 85, CY + 85],
+    ];
+    for (const [x1, y1, x2, y2] of conduits) {
       ctx.beginPath();
-      ctx.moveTo(gx, 0);
-      ctx.lineTo(gx, H);
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
       ctx.stroke();
     }
-    for (let gy = 0; gy < H; gy += 45) {
-      ctx.beginPath();
-      ctx.moveTo(0, gy);
-      ctx.lineTo(W, gy);
-      ctx.stroke();
-    }
+    ctx.restore();
 
     // Draw 4 foundry channels
     for (let i = 0; i < 4; i++) {
@@ -401,7 +498,11 @@
 
       // Glowing molten guide line
       ctx.strokeStyle =
-        i === targetSlot ? "rgba(255, 136, 0, 0.55)" : "rgba(255, 102, 0, 0.14)";
+        i === targetSlot
+          ? "rgba(255, 136, 0, 0.65)"
+          : i === hoveredSlot
+          ? "rgba(255, 180, 70, 0.35)"
+          : "rgba(255, 102, 0, 0.14)";
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(RING_RADIUS + 8, 0);
@@ -571,6 +672,32 @@
     } else if (e.key === "p" || e.key === "P") {
       togglePause();
     }
+  });
+
+  canvas.addEventListener("mousemove", (e) => {
+    if (state !== "playing") {
+      hoveredSlot = -1;
+      return;
+    }
+    const rect = canvas.getBoundingClientRect();
+    const mx = ((e.clientX - rect.left) / rect.width) * W;
+    const my = ((e.clientY - rect.top) / rect.height) * H;
+    const ang = Math.atan2(my - CY, mx - CX);
+    let bestIdx = 0;
+    let bestDiff = Infinity;
+    for (let i = 0; i < 4; i++) {
+      let d = Math.abs(ang - CHANNEL_ANGLES[i]);
+      if (d > Math.PI) d = Math.PI * 2 - d;
+      if (d < bestDiff) {
+        bestDiff = d;
+        bestIdx = i;
+      }
+    }
+    hoveredSlot = bestIdx;
+  });
+
+  canvas.addEventListener("mouseleave", () => {
+    hoveredSlot = -1;
   });
 
   canvas.addEventListener("click", (e) => {
