@@ -54,8 +54,9 @@
       </div>
 
       <div class="header-actions">
+        <button id="home-nav-btn" class="ctrl-btn hidden" title="Return to Home">HOME</button>
         <button id="mute-btn" class="ctrl-btn" title="Toggle Audio">AUDIO: ON</button>
-        <button id="pause-btn" class="ctrl-btn" title="Pause Game">PAUSE</button>
+        <button id="pause-btn" class="ctrl-btn hidden" title="Pause Game">PAUSE</button>
       </div>
     </header>
 
@@ -157,13 +158,43 @@
         </div>
       </div>
 
+      <!-- Level Selection Screen -->
+      <div id="level-screen" class="overlay">
+        <div class="modal-card level-card">
+          <div class="modal-tag">SECTOR DEPLOYMENT</div>
+          <h2>SELECT FOUNDRY LEVEL</h2>
+          <p class="modal-desc">Choose a furnace sector to calibrate commutator speed and thermal load.</p>
+          <div class="level-grid">
+            <button class="level-btn" data-level="1">
+              <span class="level-num">SECTOR 01</span>
+              <span class="level-name">SMELTING BAY</span>
+              <span class="level-meta">Standard Flow • Low Slag</span>
+            </button>
+            <button class="level-btn" data-level="2">
+              <span class="level-num">SECTOR 02</span>
+              <span class="level-name">FORGE CORE</span>
+              <span class="level-meta">High Flow • Moderate Slag</span>
+            </button>
+            <button class="level-btn" data-level="3">
+              <span class="level-num">SECTOR 03</span>
+              <span class="level-name">BLAST FURNACE</span>
+              <span class="level-meta">Extreme Flow • Heavy Slag</span>
+            </button>
+          </div>
+          <button id="level-back-btn" class="secondary-btn">BACK TO HOME</button>
+        </div>
+      </div>
+
       <!-- Pause Overlay -->
       <div id="pause-overlay" class="overlay">
         <div class="modal-card">
           <div class="modal-tag">SYSTEM HOLD</div>
           <h2>OPERATIONS PAUSED</h2>
           <p class="modal-desc">Crucible rotation locked. Press Resume or <kbd>P</kbd> to continue.</p>
-          <button id="resume-btn" class="primary-btn">RESUME</button>
+          <div class="modal-actions">
+            <button id="resume-btn" class="primary-btn">RESUME</button>
+            <button id="pause-home-btn" class="secondary-btn">HOME</button>
+          </div>
         </div>
       </div>
 
@@ -182,7 +213,10 @@
               <span class="hud-value accent" id="final-best">0</span>
             </div>
           </div>
-          <button id="restart-btn" class="primary-btn">RE-IGNITE</button>
+          <div class="modal-actions">
+            <button id="restart-btn" class="primary-btn">RE-IGNITE</button>
+            <button id="gameover-home-btn" class="secondary-btn">HOME</button>
+          </div>
         </div>
       </div>
     </main>

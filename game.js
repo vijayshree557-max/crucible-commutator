@@ -13,18 +13,25 @@
 
   // Overlays & buttons
   const homeScreen = document.getElementById("home-screen");
+  const levelScreen = document.getElementById("level-screen");
   const howtoOverlay = document.getElementById("howto-overlay");
   const infoOverlay = document.getElementById("info-overlay");
   const pauseOverlay = document.getElementById("pause-overlay");
   const gameoverOverlay = document.getElementById("gameover-overlay");
   const finalScoreEl = document.getElementById("final-score");
   const finalBestEl = document.getElementById("final-best");
+  const subtitleEl = document.querySelector(".subtitle");
 
   const playBtn = document.getElementById("play-btn");
+  const levelBackBtn = document.getElementById("level-back-btn");
+  const levelBtns = document.querySelectorAll(".level-btn");
   const howtoBtn = document.getElementById("howto-btn");
   const infoBtn = document.getElementById("info-btn");
   const howtoCloseBtn = document.getElementById("howto-close-btn");
   const infoCloseBtn = document.getElementById("info-close-btn");
+  const homeNavBtn = document.getElementById("home-nav-btn");
+  const pauseHomeBtn = document.getElementById("pause-home-btn");
+  const gameoverHomeBtn = document.getElementById("gameover-home-btn");
   const resumeBtn = document.getElementById("resume-btn");
   const restartBtn = document.getElementById("restart-btn");
   const pauseBtn = document.getElementById("pause-btn");
@@ -88,8 +95,15 @@
     osc.stop(now + duration);
   }
 
+  const LEVELS = {
+    1: { name: "SECTOR 01 // SMELTING BAY", baseSpeed: 130, spawnBase: 1.2, slagChance: 0.28 },
+    2: { name: "SECTOR 02 // FORGE CORE", baseSpeed: 175, spawnBase: 0.98, slagChance: 0.36 },
+    3: { name: "SECTOR 03 // BLAST FURNACE", baseSpeed: 225, spawnBase: 0.78, slagChance: 0.44 },
+  };
+  let currentLevel = 1;
+
   // Game State
-  let state = "start"; // start | playing | paused | gameover
+  let state = "home"; // home | levels | howto | info | playing | paused | gameover
   let score = 0;
   let combo = 1;
   let bestScore = Number(localStorage.getItem("crucible_best") || 0);
@@ -159,11 +173,12 @@
     const x = CX + Math.cos(angle) * dist;
     const y = CY + Math.sin(angle) * dist;
 
+    const lvl = LEVELS[currentLevel];
     // Difficulty scaling
-    const speed = 135 + Math.min(220, elapsed * 3.2);
+    const speed = lvl.baseSpeed + Math.min(200, elapsed * 3.2);
     const roll = Math.random();
     let kind = "alloy";
-    if (roll < 0.34) kind = "slag";
+    if (roll < lvl.slagChance) kind = "slag";
     else if (roll > 0.9) kind = "flux";
 
     entities.push({
@@ -220,7 +235,7 @@
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
       spawnEntity();
-      const interval = Math.max(0.38, 1.18 - elapsed * 0.012);
+      const interval = Math.max(0.35, LEVELS[currentLevel].spawnBase - elapsed * 0.012);
       spawnTimer = interval;
     }
 
@@ -469,25 +484,47 @@
     requestAnimationFrame(loop);
   }
 
-  function startGame() {
+  function showScreen(screen) {
+    const screens = {
+      home: homeScreen,
+      levels: levelScreen,
+      howto: howtoOverlay,
+      info: infoOverlay,
+      paused: pauseOverlay,
+      gameover: gameoverOverlay,
+    };
+    Object.values(screens).forEach((el) => el.classList.remove("active"));
+    if (screens[screen]) screens[screen].classList.add("active");
+
+    const inGame = screen === "playing" || screen === "paused" || screen === "gameover";
+    homeNavBtn.classList.toggle("hidden", !inGame);
+    pauseBtn.classList.toggle("hidden", screen !== "playing" && screen !== "paused");
+  }
+
+  function startLevel(levelNum) {
     ensureAudio();
+    currentLevel = levelNum;
+    if (subtitleEl) subtitleEl.textContent = LEVELS[currentLevel].name;
     resetGame();
     state = "playing";
-    homeScreen.classList.remove("active");
-    howtoOverlay.classList.remove("active");
-    infoOverlay.classList.remove("active");
-    pauseOverlay.classList.remove("active");
-    gameoverOverlay.classList.remove("active");
+    showScreen("playing");
     playTone(260, "triangle", 0.2, 0.12, 420);
+  }
+
+  function goHome() {
+    resetGame();
+    state = "home";
+    if (subtitleEl) subtitleEl.textContent = "SECTOR 04 // MOLTEN ALLOY ROUTING";
+    showScreen("home");
   }
 
   function togglePause() {
     if (state === "playing") {
       state = "paused";
-      pauseOverlay.classList.add("active");
+      showScreen("paused");
     } else if (state === "paused") {
       state = "playing";
-      pauseOverlay.classList.remove("active");
+      showScreen("playing");
     }
   }
 
@@ -495,7 +532,7 @@
     state = "gameover";
     finalScoreEl.textContent = score;
     finalBestEl.textContent = bestScore;
-    gameoverOverlay.classList.add("active");
+    showScreen("gameover");
     playTone(140, "sawtooth", 0.45, 0.18, 45);
   }
 
@@ -534,25 +571,31 @@
     playTone(180, "triangle", 0.06, 0.08, 120);
   });
 
-  playBtn.addEventListener("click", startGame);
+  playBtn.addEventListener("click", () => {
+    state = "levels";
+    showScreen("levels");
+  });
+  levelBackBtn.addEventListener("click", goHome);
+  levelBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      startLevel(Number(btn.dataset.level) || 1);
+    });
+  });
   howtoBtn.addEventListener("click", () => {
-    homeScreen.classList.remove("active");
-    howtoOverlay.classList.add("active");
+    state = "howto";
+    showScreen("howto");
   });
   infoBtn.addEventListener("click", () => {
-    homeScreen.classList.remove("active");
-    infoOverlay.classList.add("active");
+    state = "info";
+    showScreen("info");
   });
-  howtoCloseBtn.addEventListener("click", () => {
-    howtoOverlay.classList.remove("active");
-    homeScreen.classList.add("active");
-  });
-  infoCloseBtn.addEventListener("click", () => {
-    infoOverlay.classList.remove("active");
-    homeScreen.classList.add("active");
-  });
+  howtoCloseBtn.addEventListener("click", goHome);
+  infoCloseBtn.addEventListener("click", goHome);
+  homeNavBtn.addEventListener("click", goHome);
+  pauseHomeBtn.addEventListener("click", goHome);
+  gameoverHomeBtn.addEventListener("click", goHome);
   resumeBtn.addEventListener("click", togglePause);
-  restartBtn.addEventListener("click", startGame);
+  restartBtn.addEventListener("click", () => startLevel(currentLevel));
   pauseBtn.addEventListener("click", togglePause);
   muteBtn.addEventListener("click", () => {
     muted = !muted;
