@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Crucible Commutator — Industrial Foundry 2D</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="foundry-backdrop"></div>
+
+  <div class="app-shell">
+    <!-- Top Industrial Header / HUD -->
+    <header class="foundry-header">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true"></div>
+        <div>
+          <h1>CRUCIBLE COMMUTATOR</h1>
+          <p class="subtitle">SECTOR 04 // MOLTEN ALLOY ROUTING</p>
+        </div>
+      </div>
+
+      <div class="hud-grid">
+        <div class="hud-panel">
+          <span class="hud-label">OUTPUT</span>
+          <span class="hud-value" id="score-val">000000</span>
+        </div>
+        <div class="hud-panel">
+          <span class="hud-label">COMBO</span>
+          <span class="hud-value accent" id="combo-val">x1</span>
+        </div>
+        <div class="hud-panel">
+          <span class="hud-label">BEST</span>
+          <span class="hud-value" id="best-val">000000</span>
+        </div>
+        <div class="hud-panel meter-panel">
+          <div class="meter-head">
+            <span class="hud-label">INTEGRITY</span>
+            <span class="hud-mini" id="integrity-text">100%</span>
+          </div>
+          <div class="meter-track">
+            <div class="meter-fill integrity-fill" id="integrity-bar"></div>
+          </div>
+        </div>
+        <div class="hud-panel meter-panel">
+          <div class="meter-head">
+            <span class="hud-label">FLUX VENT [SPACE]</span>
+            <span class="hud-mini" id="flux-text">0%</span>
+          </div>
+          <div class="meter-track">
+            <div class="meter-fill flux-fill" id="flux-bar"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="mute-btn" class="ctrl-btn" title="Toggle Audio">AUDIO: ON</button>
+        <button id="pause-btn" class="ctrl-btn" title="Pause Game">PAUSE</button>
+      </div>
+    </header>
+
+    <!-- Main Game Viewport -->
+    <main class="stage-wrap">
+      <div class="rivet tl"></div>
+      <div class="rivet tr"></div>
+      <div class="rivet bl"></div>
+      <div class="rivet br"></div>
+
+      <canvas id="game-canvas" width="900" height="600"></canvas>
+
+      <!-- Start Overlay -->
+      <div id="start-overlay" class="overlay active">
+        <div class="modal-card">
+          <div class="modal-tag">FOUNDRY OPERATIONS</div>
+          <h2>CRUCIBLE COMMUTATOR</h2>
+          <p class="modal-desc">
+            Rotate the central commutator ring to route incoming <strong>Molten Alloy</strong> into the
+            glowing intake port while deflecting <strong>Slag</strong> with the armored shield.
+          </p>
+          <div class="legend-row">
+            <div class="legend-item">
+              <span class="swatch alloy"></span>
+              <span>Molten Alloy (+Score)</span>
+            </div>
+            <div class="legend-item">
+              <span class="swatch slag"></span>
+              <span>Slag (-Integrity)</span>
+            </div>
+            <div class="legend-item">
+              <span class="swatch flux"></span>
+              <span>Cryo Flux (+Vent Charge)</span>
+            </div>
+          </div>
+          <div class="controls-hint">
+            <span><kbd>A</kbd> / <kbd>D</kbd> or <kbd>←</kbd> / <kbd>→</kbd> Rotate</span>
+            <span><kbd>SPACE</kbd> Thermal Vent</span>
+            <span><kbd>P</kbd> Pause</span>
+          </div>
+          <button id="start-btn" class="primary-btn">IGNITE CRUCIBLE</button>
+        </div>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div id="pause-overlay" class="overlay">
+        <div class="modal-card">
+          <div class="modal-tag">SYSTEM HOLD</div>
+          <h2>OPERATIONS PAUSED</h2>
+          <p class="modal-desc">Crucible rotation locked. Press Resume or <kbd>P</kbd> to continue.</p>
+          <button id="resume-btn" class="primary-btn">RESUME</button>
+        </div>
+      </div>
+
+      <!-- Game Over Overlay -->
+      <div id="gameover-overlay" class="overlay">
+        <div class="modal-card">
+          <div class="modal-tag danger">THERMAL BREACH</div>
+          <h2>CRUCIBLE OVERLOAD</h2>
+          <div class="final-stats">
+            <div>
+              <span class="hud-label">FINAL OUTPUT</span>
+              <span class="hud-value" id="final-score">0</span>
+            </div>
+            <div>
+              <span class="hud-label">BEST RECORD</span>
+              <span class="hud-value accent" id="final-best">0</span>
+            </div>
+          </div>
+          <button id="restart-btn" class="primary-btn">RE-IGNITE</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

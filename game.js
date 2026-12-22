@@ -1,0 +1,522 @@
+(() => {
+  const canvas = document.getElementById("game-canvas");
+  const ctx = canvas.getContext("2d");
+
+  // HUD elements
+  const scoreEl = document.getElementById("score-val");
+  const comboEl = document.getElementById("combo-val");
+  const bestEl = document.getElementById("best-val");
+  const integrityBar = document.getElementById("integrity-bar");
+  const integrityText = document.getElementById("integrity-text");
+  const fluxBar = document.getElementById("flux-bar");
+  const fluxText = document.getElementById("flux-text");
+
+  // Overlays & buttons
+  const startOverlay = document.getElementById("start-overlay");
+  const pauseOverlay = document.getElementById("pause-overlay");
+  const gameoverOverlay = document.getElementById("gameover-overlay");
+  const finalScoreEl = document.getElementById("final-score");
+  const finalBestEl = document.getElementById("final-best");
+
+  const startBtn = document.getElementById("start-btn");
+  const resumeBtn = document.getElementById("resume-btn");
+  const restartBtn = document.getElementById("restart-btn");
+  const pauseBtn = document.getElementById("pause-btn");
+  const muteBtn = document.getElementById("mute-btn");
+
+  const W = canvas.width;
+  const H = canvas.height;
+  const CX = W / 2;
+  const CY = H / 2;
+  const RING_RADIUS = 72;
+
+  // 4 radial foundry channels: Top (0), Right (1), Bottom (2), Left (3)
+  const CHANNEL_ANGLES = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
+
+  // Audio synthesis (Web Audio API)
+  let audioCtx = null;
+  let muted = false;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (AudioContext) audioCtx = new AudioContext();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume();
+    }
+  }
+
+  function playTone(freq, type, duration, gainVal = 0.12, slideTo = null) {
+    if (muted || !audioCtx) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (slideTo) {
+      osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+    }
+    gain.gain.setValueAtTime(gainVal, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+  }
+
+  // Game State
+  let state = "start"; // start | playing | paused | gameover
+  let score = 0;
+  let combo = 1;
+  let bestScore = Number(localStorage.getItem("crucible_best") || 0);
+  let integrity = 100;
+  let flux = 0;
+
+  let targetSlot = 0; // 0..3
+  let currentAngle = CHANNEL_ANGLES[0];
+  let screenShake = 0;
+  let ventFlash = 0;
+
+  let entities = [];
+  let particles = [];
+  let spawnTimer = 0;
+  let elapsed = 0;
+  let lastTime = 0;
+
+  bestEl.textContent = String(bestScore).padStart(6, "0");
+
+  function resetGame() {
+    score = 0;
+    combo = 1;
+    integrity = 100;
+    flux = 0;
+    targetSlot = 0;
+    currentAngle = CHANNEL_ANGLES[0];
+    screenShake = 0;
+    ventFlash = 0;
+    entities = [];
+    particles = [];
+    spawnTimer = 0.6;
+    elapsed = 0;
+    updateHUD();
+  }
+
+  function updateHUD() {
+    scoreEl.textContent = String(score).padStart(6, "0");
+    comboEl.textContent = `x${combo}`;
+    bestEl.textContent = String(bestScore).padStart(6, "0");
+    integrityBar.style.width = `${Math.max(0, integrity)}%`;
+    integrityText.textContent = `${Math.max(0, Math.round(integrity))}%`;
+    fluxBar.style.width = `${Math.min(100, flux)}%`;
+    fluxText.textContent = `${Math.min(100, Math.round(flux))}%`;
+  }
+
+  function spawnParticles(x, y, color, count = 14, speed = 160) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (0.3 + Math.random() * 0.9) * speed;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        life: 0.35 + Math.random() * 0.35,
+        maxLife: 0.7,
+        size: 2 + Math.random() * 3.5,
+        color,
+      });
+    }
+  }
+
+  function spawnEntity() {
+    const channel = Math.floor(Math.random() * 4);
+    const angle = CHANNEL_ANGLES[channel];
+    const dist = 360;
+    const x = CX + Math.cos(angle) * dist;
+    const y = CY + Math.sin(angle) * dist;
+
+    // Difficulty scaling
+    const speed = 135 + Math.min(220, elapsed * 3.2);
+    const roll = Math.random();
+    let kind = "alloy";
+    if (roll < 0.34) kind = "slag";
+    else if (roll > 0.9) kind = "flux";
+
+    entities.push({
+      channel,
+      kind,
+      x,
+      y,
+      vx: -Math.cos(angle) * speed,
+      vy: -Math.sin(angle) * speed,
+      radius: kind === "flux" ? 13 : 15,
+      pulse: Math.random() * Math.PI * 2,
+    });
+  }
+
+  function rotateCommutator(dir) {
+    if (state !== "playing") return;
+    targetSlot = (targetSlot + dir + 4) % 4;
+    playTone(180, "triangle", 0.06, 0.08, 120);
+  }
+
+  function triggerFluxVent() {
+    if (state !== "playing" || flux < 100) return;
+    flux = 0;
+    ventFlash = 1;
+    screenShake = 12;
+    playTone(420, "sawtooth", 0.35, 0.16, 90);
+
+    // Clear all slag and convert/collect alloy
+    for (const e of entities) {
+      if (e.kind === "slag") {
+        spawnParticles(e.x, e.y, "#38e8ff", 16, 200);
+      } else {
+        score += 50 * combo;
+        spawnParticles(e.x, e.y, "#ff9a2e", 16, 200);
+      }
+    }
+    entities = [];
+    integrity = Math.min(100, integrity + 15);
+    updateHUD();
+  }
+
+  function update(dt) {
+    if (state !== "playing") return;
+    elapsed += dt;
+
+    // Smoothly interpolate commutator angle
+    const desired = CHANNEL_ANGLES[targetSlot];
+    let diff = desired - currentAngle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    currentAngle += diff * Math.min(1, dt * 18);
+
+    // Spawn entities
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnEntity();
+      const interval = Math.max(0.38, 1.18 - elapsed * 0.012);
+      spawnTimer = interval;
+    }
+
+    // Update entities
+    for (let i = entities.length - 1; i >= 0; i--) {
+      const e = entities[i];
+      e.x += e.vx * dt;
+      e.y += e.vy * dt;
+      e.pulse += dt * 6;
+
+      // Ambient molten trail
+      if (e.kind === "alloy" && Math.random() < 0.35) {
+        particles.push({
+          x: e.x + (Math.random() - 0.5) * 6,
+          y: e.y + (Math.random() - 0.5) * 6,
+          vx: (Math.random() - 0.5) * 25,
+          vy: (Math.random() - 0.5) * 25,
+          life: 0.28,
+          maxLife: 0.28,
+          size: 2.2,
+          color: "#ff6a00",
+        });
+      }
+
+      const distToCore = Math.hypot(e.x - CX, e.y - CY);
+      if (distToCore <= RING_RADIUS + 10) {
+        const aligned = e.channel === targetSlot;
+
+        if (e.kind === "alloy") {
+          if (aligned) {
+            score += 100 * combo;
+            combo = Math.min(12, combo + 1);
+            flux = Math.min(100, flux + 8);
+            spawnParticles(e.x, e.y, "#ffb347", 18, 180);
+            playTone(320 + combo * 25, "sine", 0.11, 0.12, 540);
+          } else {
+            // Deflected off armor
+            combo = 1;
+            integrity -= 8;
+            screenShake = 6;
+            spawnParticles(e.x, e.y, "#ff4d00", 12, 130);
+            playTone(110, "sawtooth", 0.14, 0.1, 70);
+          }
+        } else if (e.kind === "slag") {
+          if (aligned) {
+            // Slag entered open port!
+            combo = 1;
+            integrity -= 18;
+            screenShake = 11;
+            spawnParticles(e.x, e.y, "#ff3b30", 20, 210);
+            playTone(95, "square", 0.22, 0.14, 55);
+          } else {
+            // Blocked by commutator shield!
+            score += 25;
+            spawnParticles(e.x, e.y, "#8b95a5", 10, 120);
+            playTone(220, "triangle", 0.05, 0.06, 160);
+          }
+        } else if (e.kind === "flux") {
+          if (aligned) {
+            flux = Math.min(100, flux + 35);
+            integrity = Math.min(100, integrity + 10);
+            score += 150 * combo;
+            spawnParticles(e.x, e.y, "#38e8ff", 20, 200);
+            playTone(520, "sine", 0.18, 0.12, 820);
+          } else {
+            spawnParticles(e.x, e.y, "#38e8ff", 8, 100);
+          }
+        }
+
+        entities.splice(i, 1);
+
+        if (score > bestScore) {
+          bestScore = score;
+          localStorage.setItem("crucible_best", String(bestScore));
+        }
+        updateHUD();
+
+        if (integrity <= 0) {
+          endGame();
+          return;
+        }
+      }
+    }
+
+    // Update particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 28);
+    if (ventFlash > 0) ventFlash = Math.max(0, ventFlash - dt * 2.5);
+  }
+
+  function draw() {
+    ctx.save();
+    if (screenShake > 0) {
+      ctx.translate(
+        (Math.random() - 0.5) * screenShake,
+        (Math.random() - 0.5) * screenShake
+      );
+    }
+
+    // Dark metallic background
+    ctx.fillStyle = "#090b0f";
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle industrial grid
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.03)";
+    ctx.lineWidth = 1;
+    for (let gx = 0; gx < W; gx += 45) {
+      ctx.beginPath();
+      ctx.moveTo(gx, 0);
+      ctx.lineTo(gx, H);
+      ctx.stroke();
+    }
+    for (let gy = 0; gy < H; gy += 45) {
+      ctx.beginPath();
+      ctx.moveTo(0, gy);
+      ctx.lineTo(W, gy);
+      ctx.stroke();
+    }
+
+    // Draw 4 foundry channels
+    for (let i = 0; i < 4; i++) {
+      const ang = CHANNEL_ANGLES[i];
+      ctx.save();
+      ctx.translate(CX, CY);
+      ctx.rotate(ang);
+
+      // Channel trough
+      ctx.fillStyle = "#12161d";
+      ctx.fillRect(RING_RADIUS, -22, 320, 44);
+      ctx.strokeStyle = "#262e3b";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(RING_RADIUS, -22, 320, 44);
+
+      // Glowing molten guide line
+      ctx.strokeStyle =
+        i === targetSlot ? "rgba(255, 136, 0, 0.55)" : "rgba(255, 102, 0, 0.14)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(RING_RADIUS + 8, 0);
+      ctx.lineTo(RING_RADIUS + 310, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Draw entities
+    for (const e of entities) {
+      ctx.save();
+      const glow = 12 + Math.sin(e.pulse) * 4;
+      if (e.kind === "alloy") {
+        ctx.shadowColor = "#ff6a00";
+        ctx.shadowBlur = glow + 8;
+        const grad = ctx.createRadialGradient(e.x - 3, e.y - 3, 2, e.x, e.y, e.radius);
+        grad.addColorStop(0, "#fff4c2");
+        grad.addColorStop(0.5, "#ff9a2e");
+        grad.addColorStop(1, "#d93800");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (e.kind === "slag") {
+        ctx.shadowColor = "#ff3b30";
+        ctx.shadowBlur = 8;
+        ctx.fillStyle = "#48505c";
+        ctx.strokeStyle = "#8a95a5";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.shadowColor = "#38e8ff";
+        ctx.shadowBlur = 16;
+        ctx.fillStyle = "#38e8ff";
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Draw central Crucible & Commutator Ring
+    ctx.save();
+    ctx.translate(CX, CY);
+
+    // Molten core pool
+    const coreGrad = ctx.createRadialGradient(0, 0, 8, 0, 0, RING_RADIUS - 12);
+    coreGrad.addColorStop(0, "#fff2bd");
+    coreGrad.addColorStop(0.45, "#ff8800");
+    coreGrad.addColorStop(1, "#8f2200");
+    ctx.shadowColor = "#ff6a00";
+    ctx.shadowBlur = 28;
+    ctx.fillStyle = coreGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, RING_RADIUS - 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Rotating armored commutator ring
+    ctx.rotate(currentAngle);
+    ctx.strokeStyle = "#3c4657";
+    ctx.lineWidth = 16;
+    ctx.beginPath();
+    ctx.arc(0, 0, RING_RADIUS, 0.35, Math.PI * 2 - 0.35);
+    ctx.stroke();
+
+    // Glowing intake port markers
+    ctx.strokeStyle = "#ff9a2e";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, 0, RING_RADIUS + 8, -0.32, 0.32);
+    ctx.stroke();
+
+    ctx.restore();
+
+    // Draw particles
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Thermal vent flash
+    if (ventFlash > 0) {
+      ctx.fillStyle = `rgba(56, 232, 255, ${ventFlash * 0.25})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    ctx.restore();
+  }
+
+  function loop(timestamp) {
+    const dt = Math.min(0.05, (timestamp - lastTime) / 1000 || 0);
+    lastTime = timestamp;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  function startGame() {
+    ensureAudio();
+    resetGame();
+    state = "playing";
+    startOverlay.classList.remove("active");
+    pauseOverlay.classList.remove("active");
+    gameoverOverlay.classList.remove("active");
+    playTone(260, "triangle", 0.2, 0.12, 420);
+  }
+
+  function togglePause() {
+    if (state === "playing") {
+      state = "paused";
+      pauseOverlay.classList.add("active");
+    } else if (state === "paused") {
+      state = "playing";
+      pauseOverlay.classList.remove("active");
+    }
+  }
+
+  function endGame() {
+    state = "gameover";
+    finalScoreEl.textContent = score;
+    finalBestEl.textContent = bestScore;
+    gameoverOverlay.classList.add("active");
+    playTone(140, "sawtooth", 0.45, 0.18, 45);
+  }
+
+  // Input listeners
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+      rotateCommutator(-1);
+    } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+      rotateCommutator(1);
+    } else if (e.code === "Space") {
+      e.preventDefault();
+      triggerFluxVent();
+    } else if (e.key === "p" || e.key === "P") {
+      togglePause();
+    }
+  });
+
+  canvas.addEventListener("click", (e) => {
+    if (state !== "playing") return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = ((e.clientX - rect.left) / rect.width) * W;
+    const my = ((e.clientY - rect.top) / rect.height) * H;
+    const ang = Math.atan2(my - CY, mx - CX);
+    // Snap to nearest of the 4 channels
+    let bestIdx = 0;
+    let bestDiff = Infinity;
+    for (let i = 0; i < 4; i++) {
+      let d = Math.abs(ang - CHANNEL_ANGLES[i]);
+      if (d > Math.PI) d = Math.PI * 2 - d;
+      if (d < bestDiff) {
+        bestDiff = d;
+        bestIdx = i;
+      }
+    }
+    targetSlot = bestIdx;
+    playTone(180, "triangle", 0.06, 0.08, 120);
+  });
+
+  startBtn.addEventListener("click", startGame);
+  resumeBtn.addEventListener("click", togglePause);
+  restartBtn.addEventListener("click", startGame);
+  pauseBtn.addEventListener("click", togglePause);
+  muteBtn.addEventListener("click", () => {
+    muted = !muted;
+    muteBtn.textContent = muted ? "AUDIO: OFF" : "AUDIO: ON";
+  });
+
+  requestAnimationFrame(loop);
+})();
