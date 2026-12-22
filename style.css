@@ -610,10 +610,83 @@ kbd {
   transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
-.level-btn:hover {
+.level-btn:hover:not(:disabled) {
   transform: translateY(-2px);
   border-color: var(--molten-bright);
   box-shadow: 0 0 18px rgba(255, 106, 0, 0.28);
+}
+
+.level-btn.locked,
+.level-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  filter: grayscale(0.6);
+}
+
+.level-top {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.level-status {
+  font-size: 0.62rem;
+  font-family: "Consolas", monospace;
+  letter-spacing: 0.1em;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #1d232d;
+  color: var(--text-muted);
+  border: 1px solid var(--steel-border);
+}
+
+.level-status.unlocked {
+  color: #ffb35c;
+  border-color: rgba(255, 154, 46, 0.45);
+  background: rgba(255, 106, 0, 0.14);
+}
+
+.level-desc {
+  font-size: 0.74rem;
+  line-height: 1.4;
+  color: var(--text-muted);
+  margin: 2px 0 4px;
+}
+
+.difficulty-row {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.diff-label {
+  font-size: 0.62rem;
+  font-family: "Consolas", monospace;
+  color: var(--text-muted);
+  letter-spacing: 0.1em;
+}
+
+.diff-bars {
+  display: flex;
+  gap: 4px;
+}
+
+.diff-bars i {
+  display: block;
+  width: 14px;
+  height: 5px;
+  border-radius: 2px;
+  background: #252d3a;
+}
+
+.diff-bars i.active {
+  background: var(--molten-bright);
+  box-shadow: 0 0 6px var(--molten-glow);
 }
 
 .level-num {

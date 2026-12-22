@@ -166,19 +166,48 @@
           <p class="modal-desc">Choose a furnace sector to calibrate commutator speed and thermal load.</p>
           <div class="level-grid">
             <button class="level-btn" data-level="1">
-              <span class="level-num">SECTOR 01</span>
-              <span class="level-name">SMELTING BAY</span>
-              <span class="level-meta">Standard Flow • Low Slag</span>
+              <div class="level-top">
+                <span class="level-num">LEVEL 01</span>
+                <span class="level-status unlocked">UNLOCKED</span>
+              </div>
+              <span class="level-name">The First Connection</span>
+              <p class="level-desc">Calibrate the primary intake port and route steady molten alloy streams.</p>
+              <div class="difficulty-row">
+                <span class="diff-label">DIFFICULTY</span>
+                <span class="diff-bars" aria-label="Difficulty 1 of 3">
+                  <i class="active"></i><i></i><i></i>
+                </span>
+              </div>
             </button>
-            <button class="level-btn" data-level="2">
-              <span class="level-num">SECTOR 02</span>
-              <span class="level-name">FORGE CORE</span>
-              <span class="level-meta">High Flow • Moderate Slag</span>
+
+            <button class="level-btn locked" data-level="2" disabled>
+              <div class="level-top">
+                <span class="level-num">LEVEL 02</span>
+                <span class="level-status">LOCKED</span>
+              </div>
+              <span class="level-name">Dual Rotor Challenge</span>
+              <p class="level-desc">Handle accelerated furnace pressure and denser slag surges.</p>
+              <div class="difficulty-row">
+                <span class="diff-label">DIFFICULTY</span>
+                <span class="diff-bars" aria-label="Difficulty 2 of 3">
+                  <i class="active"></i><i class="active"></i><i></i>
+                </span>
+              </div>
             </button>
-            <button class="level-btn" data-level="3">
-              <span class="level-num">SECTOR 03</span>
-              <span class="level-name">BLAST FURNACE</span>
-              <span class="level-meta">Extreme Flow • Heavy Slag</span>
+
+            <button class="level-btn locked" data-level="3" disabled>
+              <div class="level-top">
+                <span class="level-num">LEVEL 03</span>
+                <span class="level-status">LOCKED</span>
+              </div>
+              <span class="level-name">Crucible Master</span>
+              <p class="level-desc">Endure maximum thermal load with rapid multi-channel streams.</p>
+              <div class="difficulty-row">
+                <span class="diff-label">DIFFICULTY</span>
+                <span class="diff-bars" aria-label="Difficulty 3 of 3">
+                  <i class="active"></i><i class="active"></i><i class="active"></i>
+                </span>
+              </div>
             </button>
           </div>
           <button id="level-back-btn" class="secondary-btn">BACK TO HOME</button>

@@ -96,11 +96,27 @@
   }
 
   const LEVELS = {
-    1: { name: "SECTOR 01 // SMELTING BAY", baseSpeed: 130, spawnBase: 1.2, slagChance: 0.28 },
-    2: { name: "SECTOR 02 // FORGE CORE", baseSpeed: 175, spawnBase: 0.98, slagChance: 0.36 },
-    3: { name: "SECTOR 03 // BLAST FURNACE", baseSpeed: 225, spawnBase: 0.78, slagChance: 0.44 },
+    1: { name: "LEVEL 01 // THE FIRST CONNECTION", baseSpeed: 130, spawnBase: 1.2, slagChance: 0.28, targetScore: 1000 },
+    2: { name: "LEVEL 02 // DUAL ROTOR CHALLENGE", baseSpeed: 175, spawnBase: 0.98, slagChance: 0.36, targetScore: 2000 },
+    3: { name: "LEVEL 03 // CRUCIBLE MASTER", baseSpeed: 225, spawnBase: 0.78, slagChance: 0.44, targetScore: 3500 },
   };
   let currentLevel = 1;
+  let unlockedLevel = Number(localStorage.getItem("crucible_unlocked") || 1);
+
+  function refreshLevelCards() {
+    levelBtns.forEach((btn) => {
+      const lvl = Number(btn.dataset.level);
+      const isUnlocked = lvl <= unlockedLevel;
+      btn.disabled = !isUnlocked;
+      btn.classList.toggle("locked", !isUnlocked);
+      const statusEl = btn.querySelector(".level-status");
+      if (statusEl) {
+        statusEl.textContent = isUnlocked ? "UNLOCKED" : "LOCKED";
+        statusEl.classList.toggle("unlocked", isUnlocked);
+      }
+    });
+  }
+  refreshLevelCards();
 
   // Game State
   let state = "home"; // home | levels | howto | info | playing | paused | gameover
@@ -310,6 +326,13 @@
         if (score > bestScore) {
           bestScore = score;
           localStorage.setItem("crucible_best", String(bestScore));
+        }
+
+        // Unlock next level when current level's target score is reached
+        if (score >= LEVELS[currentLevel].targetScore && unlockedLevel < Math.min(3, currentLevel + 1)) {
+          unlockedLevel = currentLevel + 1;
+          localStorage.setItem("crucible_unlocked", String(unlockedLevel));
+          refreshLevelCards();
         }
         updateHUD();
 
@@ -572,13 +595,15 @@
   });
 
   playBtn.addEventListener("click", () => {
+    refreshLevelCards();
     state = "levels";
     showScreen("levels");
   });
   levelBackBtn.addEventListener("click", goHome);
   levelBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
-      startLevel(Number(btn.dataset.level) || 1);
+      const lvl = Number(btn.dataset.level) || 1;
+      if (lvl <= unlockedLevel) startLevel(lvl);
     });
   });
   howtoBtn.addEventListener("click", () => {
