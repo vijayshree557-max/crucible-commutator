@@ -12,17 +12,40 @@
   const fluxText = document.getElementById("flux-text");
 
   // Overlays & buttons
-  const startOverlay = document.getElementById("start-overlay");
+  const homeScreen = document.getElementById("home-screen");
+  const howtoOverlay = document.getElementById("howto-overlay");
+  const infoOverlay = document.getElementById("info-overlay");
   const pauseOverlay = document.getElementById("pause-overlay");
   const gameoverOverlay = document.getElementById("gameover-overlay");
   const finalScoreEl = document.getElementById("final-score");
   const finalBestEl = document.getElementById("final-best");
 
-  const startBtn = document.getElementById("start-btn");
+  const playBtn = document.getElementById("play-btn");
+  const howtoBtn = document.getElementById("howto-btn");
+  const infoBtn = document.getElementById("info-btn");
+  const howtoCloseBtn = document.getElementById("howto-close-btn");
+  const infoCloseBtn = document.getElementById("info-close-btn");
   const resumeBtn = document.getElementById("resume-btn");
   const restartBtn = document.getElementById("restart-btn");
   const pauseBtn = document.getElementById("pause-btn");
   const muteBtn = document.getElementById("mute-btn");
+  const embersLayer = document.getElementById("embers-layer");
+
+  // Populate animated furnace embers on the home screen
+  if (embersLayer) {
+    for (let i = 0; i < 24; i++) {
+      const ember = document.createElement("span");
+      ember.className = "ember";
+      const size = 3 + Math.random() * 5;
+      ember.style.width = `${size}px`;
+      ember.style.height = `${size}px`;
+      ember.style.left = `${Math.random() * 100}%`;
+      ember.style.animationDuration = `${3.2 + Math.random() * 4.5}s`;
+      ember.style.animationDelay = `${Math.random() * 4}s`;
+      ember.style.setProperty("--drift", `${(Math.random() - 0.5) * 90}px`);
+      embersLayer.appendChild(ember);
+    }
+  }
 
   const W = canvas.width;
   const H = canvas.height;
@@ -450,7 +473,9 @@
     ensureAudio();
     resetGame();
     state = "playing";
-    startOverlay.classList.remove("active");
+    homeScreen.classList.remove("active");
+    howtoOverlay.classList.remove("active");
+    infoOverlay.classList.remove("active");
     pauseOverlay.classList.remove("active");
     gameoverOverlay.classList.remove("active");
     playTone(260, "triangle", 0.2, 0.12, 420);
@@ -509,7 +534,23 @@
     playTone(180, "triangle", 0.06, 0.08, 120);
   });
 
-  startBtn.addEventListener("click", startGame);
+  playBtn.addEventListener("click", startGame);
+  howtoBtn.addEventListener("click", () => {
+    homeScreen.classList.remove("active");
+    howtoOverlay.classList.add("active");
+  });
+  infoBtn.addEventListener("click", () => {
+    homeScreen.classList.remove("active");
+    infoOverlay.classList.add("active");
+  });
+  howtoCloseBtn.addEventListener("click", () => {
+    howtoOverlay.classList.remove("active");
+    homeScreen.classList.add("active");
+  });
+  infoCloseBtn.addEventListener("click", () => {
+    infoOverlay.classList.remove("active");
+    homeScreen.classList.add("active");
+  });
   resumeBtn.addEventListener("click", togglePause);
   restartBtn.addEventListener("click", startGame);
   pauseBtn.addEventListener("click", togglePause);

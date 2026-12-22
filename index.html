@@ -68,35 +68,92 @@
 
       <canvas id="game-canvas" width="900" height="600"></canvas>
 
-      <!-- Start Overlay -->
-      <div id="start-overlay" class="overlay active">
+      <!-- Home Screen Overlay -->
+      <div id="home-screen" class="overlay home-overlay active">
+        <div class="furnace-glow" aria-hidden="true"></div>
+        <div class="embers-layer" id="embers-layer" aria-hidden="true"></div>
+
+        <!-- Animated Mechanical Gears -->
+        <svg class="gear gear-lg" viewBox="0 0 100 100" aria-hidden="true">
+          <path d="M44 4h12l2 10a34 34 0 0 1 9 4l8-6 8 8-6 8a34 34 0 0 1 4 9l10 2v12l-10 2a34 34 0 0 1-4 9l6 8-8 8-8-6a34 34 0 0 1-9 4l-2 10H44l-2-10a34 34 0 0 1-9-4l-8 6-8-8 6-8a34 34 0 0 1-4-9L9 56V44l10-2a34 34 0 0 1 4-9l-6-8 8-8 8 6a34 34 0 0 1 9-4L44 4zm6 26a20 20 0 1 0 0 40 20 20 0 0 0 0-40z"/>
+        </svg>
+        <svg class="gear gear-sm" viewBox="0 0 100 100" aria-hidden="true">
+          <path d="M44 4h12l2 10a34 34 0 0 1 9 4l8-6 8 8-6 8a34 34 0 0 1 4 9l10 2v12l-10 2a34 34 0 0 1-4 9l6 8-8 8-8-6a34 34 0 0 1-9 4l-2 10H44l-2-10a34 34 0 0 1-9-4l-8 6-8-8 6-8a34 34 0 0 1-4-9L9 56V44l10-2a34 34 0 0 1 4-9l-6-8 8-8 8 6a34 34 0 0 1 9-4L44 4zm6 26a20 20 0 1 0 0 40 20 20 0 0 0 0-40z"/>
+        </svg>
+
+        <div class="home-card">
+          <div class="hazard-strip" aria-hidden="true"></div>
+          <div class="modal-tag">FOUNDRY SECTOR 04 // SYSTEM READY</div>
+          <h2 class="home-title">CRUCIBLE<br /><span>COMMUTATOR</span></h2>
+          <p class="home-tagline">
+            Master the molten intake. Deflect the slag. Prevent thermal breach.
+          </p>
+
+          <div class="home-menu">
+            <button id="play-btn" class="primary-btn home-btn">PLAY GAME</button>
+            <button id="howto-btn" class="secondary-btn home-btn">HOW TO PLAY</button>
+            <button id="info-btn" class="secondary-btn home-btn">GAME INFORMATION</button>
+          </div>
+          <div class="hazard-strip" aria-hidden="true"></div>
+        </div>
+      </div>
+
+      <!-- How To Play Modal -->
+      <div id="howto-overlay" class="overlay">
         <div class="modal-card">
-          <div class="modal-tag">FOUNDRY OPERATIONS</div>
-          <h2>CRUCIBLE COMMUTATOR</h2>
+          <div class="modal-tag">OPERATIONS MANUAL</div>
+          <h2>HOW TO PLAY</h2>
           <p class="modal-desc">
-            Rotate the central commutator ring to route incoming <strong>Molten Alloy</strong> into the
-            glowing intake port while deflecting <strong>Slag</strong> with the armored shield.
+            Rotate the central commutator ring to align the glowing intake port with incoming streams:
           </p>
           <div class="legend-row">
             <div class="legend-item">
               <span class="swatch alloy"></span>
-              <span>Molten Alloy (+Score)</span>
+              <span><strong>Molten Alloy:</strong> Catch in port (+Score &amp; Combo)</span>
             </div>
             <div class="legend-item">
               <span class="swatch slag"></span>
-              <span>Slag (-Integrity)</span>
+              <span><strong>Slag:</strong> Block with armored ring (+25)</span>
             </div>
             <div class="legend-item">
               <span class="swatch flux"></span>
-              <span>Cryo Flux (+Vent Charge)</span>
+              <span><strong>Cryo Flux:</strong> Catch to charge Vent &amp; heal</span>
             </div>
           </div>
           <div class="controls-hint">
             <span><kbd>A</kbd> / <kbd>D</kbd> or <kbd>←</kbd> / <kbd>→</kbd> Rotate</span>
-            <span><kbd>SPACE</kbd> Thermal Vent</span>
+            <span><kbd>Click / Tap</kbd> Snap to Channel</span>
+            <span><kbd>SPACE</kbd> Thermal Vent (at 100%)</span>
             <span><kbd>P</kbd> Pause</span>
           </div>
-          <button id="start-btn" class="primary-btn">IGNITE CRUCIBLE</button>
+          <button id="howto-close-btn" class="primary-btn">BACK TO FOUNDRY</button>
+        </div>
+      </div>
+
+      <!-- Game Information Modal -->
+      <div id="info-overlay" class="overlay">
+        <div class="modal-card">
+          <div class="modal-tag">TECHNICAL BRIEFING</div>
+          <h2>GAME INFORMATION</h2>
+          <div class="info-list">
+            <div class="info-row">
+              <span class="info-key">GENRE</span>
+              <span class="info-val">2D Arcade Reflex &amp; Routing</span>
+            </div>
+            <div class="info-row">
+              <span class="info-key">COMBO SYSTEM</span>
+              <span class="info-val">Up to x12 multiplier on consecutive alloy catches</span>
+            </div>
+            <div class="info-row">
+              <span class="info-key">THERMAL VENT</span>
+              <span class="info-val">Purges all slag, collects alloy, restores +15% Integrity</span>
+            </div>
+            <div class="info-row">
+              <span class="info-key">AUDIO &amp; SAVE</span>
+              <span class="info-val">Procedural Web Audio &amp; local Best Score persistence</span>
+            </div>
+          </div>
+          <button id="info-close-btn" class="primary-btn">BACK TO FOUNDRY</button>
         </div>
       </div>
 
