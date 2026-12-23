@@ -137,6 +137,17 @@
   let rotorSpeed = 0;
   let interruptTimer = 0;
 
+  // Interactive Mirror Panels (1 per channel) with clickable switches
+  const mirrors = CHANNEL_ANGLES.map((ang, idx) => ({
+    channel: idx,
+    x: CX + Math.cos(ang) * 210,
+    y: CY + Math.sin(ang) * 210,
+    switchX: CX + Math.cos(ang) * 210 + (idx % 2 === 0 ? 44 : 0),
+    switchY: CY + Math.sin(ang) * 210 + (idx % 2 === 1 ? 44 : 0),
+    angle: 0, // rotates in exact 45 deg (Math.PI / 4) steps
+    targetAngle: 0,
+  }));
+
   // Offscreen static industrial background cache for 60fps performance
   const bgCanvas = document.createElement("canvas");
   bgCanvas.width = W;
@@ -328,6 +339,11 @@
     while (diff < -Math.PI) diff += Math.PI * 2;
     currentAngle += diff * Math.min(1, dt * 18);
 
+    // Smoothly interpolate mirror panel angles
+    for (const m of mirrors) {
+      m.angle += (m.targetAngle - m.angle) * Math.min(1, dt * 16);
+    }
+
     // Spawn entities
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
@@ -358,6 +374,19 @@
       }
 
       const distToCore = Math.hypot(e.x - CX, e.y - CY);
+
+      // Mirror panel deflection check for Slag
+      const mirror = mirrors[e.channel];
+      const step45 = Math.round(mirror.targetAngle / (Math.PI / 4)) % 2 !== 0;
+      if (e.kind === "slag" && step45 && Math.hypot(e.x - mirror.x, e.y - mirror.y) < 22) {
+        score += 30;
+        spawnParticles(mirror.x, mirror.y, "#38e8ff", 12, 160);
+        playTone(300, "triangle", 0.08, 0.08, 460);
+        entities.splice(i, 1);
+        updateHUD();
+        continue;
+      }
+
       if (distToCore <= RING_RADIUS + 10) {
         const aligned = e.channel === targetSlot;
 
@@ -522,6 +551,35 @@
       ctx.beginPath();
       ctx.moveTo(RING_RADIUS + 8, 0);
       ctx.lineTo(RING_RADIUS + 310, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Draw interactive mirror panels & switches
+    for (const m of mirrors) {
+      const isDeflecting = Math.round(m.targetAngle / (Math.PI / 4)) % 2 !== 0;
+
+      // Mirror panel
+      ctx.save();
+      ctx.translate(m.x, m.y);
+      ctx.rotate(m.angle);
+      ctx.fillStyle = isDeflecting ? "#38e8ff" : "#5c687a";
+      ctx.shadowColor = isDeflecting ? "#38e8ff" : "transparent";
+      ctx.shadowBlur = isDeflecting ? 12 : 0;
+      ctx.fillRect(-18, -3, 36, 6);
+      ctx.strokeStyle = "#e6ebf2";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(-18, -3, 36, 6);
+      ctx.restore();
+
+      // Switch button
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(m.switchX, m.switchY, 11, 0, Math.PI * 2);
+      ctx.fillStyle = isDeflecting ? "#ff8c1a" : "#1f2632";
+      ctx.fill();
+      ctx.strokeStyle = isDeflecting ? "#fff0b8" : "#4b5563";
+      ctx.lineWidth = 2;
       ctx.stroke();
       ctx.restore();
     }
@@ -739,6 +797,16 @@
     const rect = canvas.getBoundingClientRect();
     const mx = ((e.clientX - rect.left) / rect.width) * W;
     const my = ((e.clientY - rect.top) / rect.height) * H;
+
+    // Check if player clicked any mirror switch
+    for (const m of mirrors) {
+      if (Math.hypot(mx - m.switchX, my - m.switchY) <= 16) {
+        m.targetAngle += Math.PI / 4; // Rotate exactly 45 degrees
+        playTone(240, "square", 0.05, 0.08, 320);
+        return;
+      }
+    }
+
     const ang = Math.atan2(my - CY, mx - CX);
     // Snap to nearest of the 4 channels
     let bestIdx = 0;
