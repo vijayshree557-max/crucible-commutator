@@ -139,6 +139,8 @@
   let arcPulse = 0;
   let rotorAngle = 0;
   let rotorSpeed = 0;
+  let rotor2Angle = 0;
+  let rotor2Speed = 0;
   let interruptTimer = 0;
 
   // Interactive Mirror Panels (1 per channel) with clickable switches
@@ -235,6 +237,8 @@
     ventFlash = 0;
     rotorAngle = 0;
     rotorSpeed = 0;
+    rotor2Angle = 0;
+    rotor2Speed = 0;
     interruptTimer = 0;
     entities = [];
     particles = [];
@@ -340,6 +344,11 @@
     const targetRotorSpeed = dcFlowing ? 3.2 : 0;
     rotorSpeed += (targetRotorSpeed - rotorSpeed) * Math.min(1, dt * (dcFlowing ? 3.5 : 5.0));
     rotorAngle += rotorSpeed * dt;
+
+    // Secondary independent counter-rotating rotor for Level 2+ (Dual Rotor Challenge)
+    const targetRotor2Speed = dcFlowing && currentLevel >= 2 ? -4.4 : 0;
+    rotor2Speed += (targetRotor2Speed - rotor2Speed) * Math.min(1, dt * (dcFlowing ? 3.0 : 5.0));
+    rotor2Angle += rotor2Speed * dt;
 
     if (state !== "playing") return;
     elapsed += dt;
@@ -451,7 +460,9 @@
       }
 
       if (distToCore <= RING_RADIUS + 10) {
-        const aligned = e.channel === targetSlot;
+        const aligned =
+          e.channel === targetSlot ||
+          (currentLevel >= 2 && e.channel === (targetSlot + 2) % 4);
 
         if (e.kind === "alloy") {
           if (aligned) {
@@ -752,6 +763,20 @@
     ctx.fill();
     ctx.restore();
 
+    // Secondary independent counter-rotating rotor for Level 2+ (Dual Rotor Challenge)
+    if (currentLevel >= 2) {
+      ctx.save();
+      ctx.rotate(rotor2Angle);
+      ctx.strokeStyle = dcActive ? "rgba(56, 232, 255, 0.8)" : "rgba(100, 116, 139, 0.4)";
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([10, 8]);
+      ctx.beginPath();
+      ctx.arc(0, 0, RING_RADIUS - 22, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
     // Rotating armored commutator ring
     ctx.rotate(currentAngle);
     ctx.strokeStyle = "#3c4657";
@@ -766,6 +791,15 @@
     ctx.beginPath();
     ctx.arc(0, 0, RING_RADIUS + 8, -0.32, 0.32);
     ctx.stroke();
+
+    // Second commutator intake port for Level 2+ (Dual Rotor Challenge)
+    if (currentLevel >= 2) {
+      ctx.strokeStyle = "#38e8ff";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, RING_RADIUS + 8, Math.PI - 0.32, Math.PI + 0.32);
+      ctx.stroke();
+    }
 
     ctx.restore();
 
