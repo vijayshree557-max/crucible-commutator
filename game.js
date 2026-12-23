@@ -18,8 +18,10 @@
   const infoOverlay = document.getElementById("info-overlay");
   const pauseOverlay = document.getElementById("pause-overlay");
   const gameoverOverlay = document.getElementById("gameover-overlay");
+  const levelcompleteOverlay = document.getElementById("levelcomplete-overlay");
   const finalScoreEl = document.getElementById("final-score");
   const finalBestEl = document.getElementById("final-best");
+  const completeScoreEl = document.getElementById("complete-score");
   const subtitleEl = document.querySelector(".subtitle");
 
   const playBtn = document.getElementById("play-btn");
@@ -32,6 +34,8 @@
   const homeNavBtn = document.getElementById("home-nav-btn");
   const pauseHomeBtn = document.getElementById("pause-home-btn");
   const gameoverHomeBtn = document.getElementById("gameover-home-btn");
+  const completeHomeBtn = document.getElementById("complete-home-btn");
+  const nextLevelBtn = document.getElementById("next-level-btn");
   const resumeBtn = document.getElementById("resume-btn");
   const restartBtn = document.getElementById("restart-btn");
   const pauseBtn = document.getElementById("pause-btn");
@@ -499,11 +503,10 @@
           localStorage.setItem("crucible_best", String(bestScore));
         }
 
-        // Unlock next level when current level's target score is reached
-        if (score >= LEVELS[currentLevel].targetScore && unlockedLevel < Math.min(3, currentLevel + 1)) {
-          unlockedLevel = currentLevel + 1;
-          localStorage.setItem("crucible_unlocked", String(unlockedLevel));
-          refreshLevelCards();
+        // Complete level when target score is reached with active DC & rotor
+        if (score >= LEVELS[currentLevel].targetScore && interruptTimer <= 0) {
+          completeLevel();
+          return;
         }
         updateHUD();
 
@@ -801,11 +804,16 @@
       info: infoOverlay,
       paused: pauseOverlay,
       gameover: gameoverOverlay,
+      levelcomplete: levelcompleteOverlay,
     };
     Object.values(screens).forEach((el) => el.classList.remove("active"));
     if (screens[screen]) screens[screen].classList.add("active");
 
-    const inGame = screen === "playing" || screen === "paused" || screen === "gameover";
+    const inGame =
+      screen === "playing" ||
+      screen === "paused" ||
+      screen === "gameover" ||
+      screen === "levelcomplete";
     homeNavBtn.classList.toggle("hidden", !inGame);
     pauseBtn.classList.toggle("hidden", screen !== "playing" && screen !== "paused");
   }
@@ -843,6 +851,19 @@
     finalBestEl.textContent = bestScore;
     showScreen("gameover");
     playTone(140, "sawtooth", 0.45, 0.18, 45);
+  }
+
+  function completeLevel() {
+    state = "levelcomplete";
+    if (unlockedLevel < Math.min(3, currentLevel + 1)) {
+      unlockedLevel = currentLevel + 1;
+      localStorage.setItem("crucible_unlocked", String(unlockedLevel));
+      refreshLevelCards();
+    }
+    completeScoreEl.textContent = score;
+    nextLevelBtn.classList.toggle("hidden", currentLevel >= 3);
+    showScreen("levelcomplete");
+    playTone(440, "triangle", 0.35, 0.16, 660);
   }
 
   // Input listeners
@@ -941,6 +962,10 @@
   homeNavBtn.addEventListener("click", goHome);
   pauseHomeBtn.addEventListener("click", goHome);
   gameoverHomeBtn.addEventListener("click", goHome);
+  completeHomeBtn.addEventListener("click", goHome);
+  nextLevelBtn.addEventListener("click", () => {
+    if (currentLevel < 3) startLevel(currentLevel + 1);
+  });
   resumeBtn.addEventListener("click", togglePause);
   restartBtn.addEventListener("click", () => startLevel(currentLevel));
   pauseBtn.addEventListener("click", togglePause);
