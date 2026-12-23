@@ -133,6 +133,9 @@
   let ventFlash = 0;
   let gearAngle = 0;
   let arcPulse = 0;
+  let rotorAngle = 0;
+  let rotorSpeed = 0;
+  let interruptTimer = 0;
 
   // Offscreen static industrial background cache for 60fps performance
   const bgCanvas = document.createElement("canvas");
@@ -213,6 +216,9 @@
     currentAngle = CHANNEL_ANGLES[0];
     screenShake = 0;
     ventFlash = 0;
+    rotorAngle = 0;
+    rotorSpeed = 0;
+    interruptTimer = 0;
     entities = [];
     particles = [];
     spawnTimer = 0.6;
@@ -304,6 +310,14 @@
   function update(dt) {
     gearAngle += dt * 0.45;
     if (arcPulse > 0) arcPulse = Math.max(0, arcPulse - dt * 3);
+    if (interruptTimer > 0) interruptTimer = Math.max(0, interruptTimer - dt);
+
+    // Smooth DC rotor rotation: spins when DC flows, coasts to a stop when interrupted
+    const dcFlowing = state === "playing" && interruptTimer <= 0;
+    const targetRotorSpeed = dcFlowing ? 3.2 : 0;
+    rotorSpeed += (targetRotorSpeed - rotorSpeed) * Math.min(1, dt * (dcFlowing ? 3.5 : 5.0));
+    rotorAngle += rotorSpeed * dt;
+
     if (state !== "playing") return;
     elapsed += dt;
 
@@ -365,9 +379,10 @@
           }
         } else if (e.kind === "slag") {
           if (aligned) {
-            // Slag entered open port!
+            // Slag entered open port — interrupts commutator DC connection!
             combo = 1;
             integrity -= 18;
+            interruptTimer = 1.25;
             screenShake = 11;
             spawnParticles(e.x, e.y, "#ff3b30", 20, 210);
             playTone(95, "square", 0.22, 0.14, 55);
@@ -563,6 +578,25 @@
     ctx.arc(0, 0, RING_RADIUS - 12, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
+
+    // Smoothly spinning DC Rotor & Commutator Coils inside the core
+    ctx.save();
+    ctx.rotate(rotorAngle);
+    const dcActive = state === "playing" && interruptTimer <= 0;
+    ctx.strokeStyle = dcActive ? "rgba(255, 224, 130, 0.85)" : "rgba(120, 130, 145, 0.45)";
+    ctx.lineWidth = 3;
+    for (let k = 0; k < 4; k++) {
+      const a = (k * Math.PI) / 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 10, Math.sin(a) * 10);
+      ctx.lineTo(Math.cos(a) * (RING_RADIUS - 18), Math.sin(a) * (RING_RADIUS - 18));
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0, 12, 0, Math.PI * 2);
+    ctx.fillStyle = dcActive ? "#fff3c4" : "#4b5563";
+    ctx.fill();
+    ctx.restore();
 
     // Rotating armored commutator ring
     ctx.rotate(currentAngle);
