@@ -142,6 +142,14 @@
   let rotor2Angle = 0;
   let rotor2Speed = 0;
   let interruptTimer = 0;
+  let rotor1Connected = true;
+  let rotor2Connected = true;
+
+  // Level 2+ independent DC brush contact switches
+  const dcSwitches = [
+    { id: 1, label: "R1", x: CX - 155, y: CY - 135 },
+    { id: 2, label: "R2", x: CX + 155, y: CY + 135 },
+  ];
 
   // Interactive Mirror Panels (1 per channel) with clickable switches
   const mirrors = CHANNEL_ANGLES.map((ang, idx) => ({
@@ -240,6 +248,8 @@
     rotor2Angle = 0;
     rotor2Speed = 0;
     interruptTimer = 0;
+    rotor1Connected = true;
+    rotor2Connected = true;
     entities = [];
     particles = [];
     crusts = [];
@@ -341,13 +351,15 @@
 
     // Smooth DC rotor rotation: spins when DC flows, coasts to a stop when interrupted
     const dcFlowing = state === "playing" && interruptTimer <= 0;
-    const targetRotorSpeed = dcFlowing ? 3.2 : 0;
-    rotorSpeed += (targetRotorSpeed - rotorSpeed) * Math.min(1, dt * (dcFlowing ? 3.5 : 5.0));
+    const r1Active = dcFlowing && (currentLevel < 2 || rotor1Connected);
+    const targetRotorSpeed = r1Active ? 3.2 : 0;
+    rotorSpeed += (targetRotorSpeed - rotorSpeed) * Math.min(1, dt * (r1Active ? 3.5 : 5.0));
     rotorAngle += rotorSpeed * dt;
 
     // Secondary independent counter-rotating rotor for Level 2+ (Dual Rotor Challenge)
-    const targetRotor2Speed = dcFlowing && currentLevel >= 2 ? -4.4 : 0;
-    rotor2Speed += (targetRotor2Speed - rotor2Speed) * Math.min(1, dt * (dcFlowing ? 3.0 : 5.0));
+    const r2Active = dcFlowing && currentLevel >= 2 && rotor2Connected;
+    const targetRotor2Speed = r2Active ? -4.4 : 0;
+    rotor2Speed += (targetRotor2Speed - rotor2Speed) * Math.min(1, dt * (r2Active ? 3.0 : 5.0));
     rotor2Angle += rotor2Speed * dt;
 
     if (state !== "playing") return;
@@ -662,6 +674,28 @@
       ctx.restore();
     }
 
+    // Interactive DC Brush Contact Switches for Level 2+
+    if (currentLevel >= 2) {
+      for (const sw of dcSwitches) {
+        const connected = sw.id === 1 ? rotor1Connected : rotor2Connected;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, 16, 0, Math.PI * 2);
+        ctx.fillStyle = connected ? "#1b2838" : "#1a1418";
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = connected ? (sw.id === 1 ? "#ff9a2e" : "#38e8ff") : "#ff3b30";
+        ctx.stroke();
+
+        ctx.fillStyle = connected ? "#e6ebf2" : "#ff6b6b";
+        ctx.font = "bold 11px Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(sw.label, sw.x, sw.y);
+        ctx.restore();
+      }
+    }
+
     // Draw interactive mirror panels & switches
     for (const m of mirrors) {
       const isDeflecting = Math.round(m.targetAngle / (Math.PI / 4)) % 2 !== 0;
@@ -945,6 +979,18 @@
     const rect = canvas.getBoundingClientRect();
     const mx = ((e.clientX - rect.left) / rect.width) * W;
     const my = ((e.clientY - rect.top) / rect.height) * H;
+
+    // Check if player clicked any Level 2+ DC brush switch
+    if (currentLevel >= 2) {
+      for (const sw of dcSwitches) {
+        if (Math.hypot(mx - sw.x, my - sw.y) <= 18) {
+          if (sw.id === 1) rotor1Connected = !rotor1Connected;
+          else rotor2Connected = !rotor2Connected;
+          playTone(300, "square", 0.06, 0.09, 200);
+          return;
+        }
+      }
+    }
 
     // Check if player clicked any mirror switch
     for (const m of mirrors) {
