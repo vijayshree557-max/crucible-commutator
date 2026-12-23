@@ -212,7 +212,9 @@
 
   let entities = [];
   let particles = [];
+  let crusts = []; // Cooling slag crust obstacles
   let spawnTimer = 0;
+  let crustTimer = 6;
   let elapsed = 0;
   let lastTime = 0;
 
@@ -232,7 +234,9 @@
     interruptTimer = 0;
     entities = [];
     particles = [];
+    crusts = [];
     spawnTimer = 0.6;
+    crustTimer = 6.5;
     elapsed = 0;
     updateHUD();
   }
@@ -304,7 +308,11 @@
     screenShake = 12;
     playTone(420, "sawtooth", 0.35, 0.16, 90);
 
-    // Clear all slag and convert/collect alloy
+    // Clear all slag, crusts, and convert/collect alloy
+    for (const c of crusts) {
+      spawnParticles(c.x, c.y, "#38e8ff", 14, 180);
+    }
+    crusts = [];
     for (const e of entities) {
       if (e.kind === "slag") {
         spawnParticles(e.x, e.y, "#38e8ff", 16, 200);
@@ -342,6 +350,38 @@
     // Smoothly interpolate mirror panel angles
     for (const m of mirrors) {
       m.angle += (m.targetAngle - m.angle) * Math.min(1, dt * 16);
+    }
+
+    // Spawn cooling slag crust obstacles with warning indicator
+    crustTimer -= dt;
+    if (crustTimer <= 0) {
+      const ch = Math.floor(Math.random() * 4);
+      if (!crusts.some((c) => c.channel === ch)) {
+        const ang = CHANNEL_ANGLES[ch];
+        crusts.push({
+          channel: ch,
+          x: CX + Math.cos(ang) * 145,
+          y: CY + Math.sin(ang) * 145,
+          warnTime: 1.4, // Warning phase before solidifying
+          life: 5.5,
+          pulse: 0,
+        });
+      }
+      crustTimer = Math.max(4.5, 8.5 - elapsed * 0.05);
+    }
+
+    for (let i = crusts.length - 1; i >= 0; i--) {
+      const c = crusts[i];
+      c.pulse += dt * 8;
+      if (c.warnTime > 0) {
+        c.warnTime -= dt;
+      } else {
+        c.life -= dt;
+        if (c.life <= 0) {
+          spawnParticles(c.x, c.y, "#6b7280", 10, 90);
+          crusts.splice(i, 1);
+        }
+      }
     }
 
     // Spawn entities
@@ -385,6 +425,25 @@
         entities.splice(i, 1);
         updateHUD();
         continue;
+      }
+
+      // Collision with solidified cooling slag crust obstacle
+      const crust = crusts.find((c) => c.channel === e.channel && c.warnTime <= 0);
+      if (crust && Math.hypot(e.x - crust.x, e.y - crust.y) < 22) {
+        if (e.kind === "alloy") {
+          combo = 1;
+          integrity -= 5;
+          screenShake = 5;
+          spawnParticles(crust.x, crust.y, "#ff4d00", 12, 130);
+          playTone(130, "sawtooth", 0.1, 0.08, 80);
+          entities.splice(i, 1);
+          updateHUD();
+          if (integrity <= 0) {
+            endGame();
+            return;
+          }
+          continue;
+        }
       }
 
       if (distToCore <= RING_RADIUS + 10) {
@@ -552,6 +611,40 @@
       ctx.moveTo(RING_RADIUS + 8, 0);
       ctx.lineTo(RING_RADIUS + 310, 0);
       ctx.stroke();
+      ctx.restore();
+    }
+
+    // Draw cooling slag crust obstacles & warning indicators
+    for (const c of crusts) {
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      if (c.warnTime > 0) {
+        const alpha = 0.45 + 0.45 * Math.sin(c.pulse);
+        ctx.strokeStyle = `rgba(255, 59, 48, ${alpha})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 22, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = `rgba(255, 59, 48, ${alpha})`;
+        ctx.font = "bold 14px Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("!", 0, 1);
+      } else {
+        ctx.fillStyle = "#374151";
+        ctx.strokeStyle = "#9ca3af";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-16, -10);
+        ctx.lineTo(4, -18);
+        ctx.lineTo(18, -4);
+        ctx.lineTo(12, 16);
+        ctx.lineTo(-14, 12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
